@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111316">
-  <meta name="description" content="Изучай искусственный интеллект короткими квизами: понятная теория, дерево навыков и личный прогресс.">
+  <meta name="description" content="Изучай искусственный интеллект и информационную безопасность с помощью коротких квизов и дерева навыков.">
   <title>AI Magic — дерево навыков</title>
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="app.js"></script>
@@ -19,10 +19,17 @@
   <main class="wrap">
     <div id="notice" class="notice" role="status" hidden></div>
     <section class="intro" aria-labelledby="page-title">
-      <div><p class="eyebrow">Учись. Пробуй. Открывай новое.</p><h1 id="page-title">Дерево навыков</h1><p class="description">От первого запроса до самостоятельной работы с ИИ.</p><p class="track-summary" id="trackProgress"></p></div>
+      <div><p class="eyebrow">Учись. Пробуй. Открывай новое.</p><h1 id="page-title">Дерево навыков</h1><p class="description" id="trackDescription">От первого запроса до самостоятельной работы с ИИ.</p><p class="track-summary" id="trackProgress"></p></div>
       <div class="balances">
         <div class="balance"><span class="balance-icon" aria-hidden="true">ϟ</span><div><strong><span id="energy">60</span><small> / 60</small></strong><span class="balance-label" id="refill">Энергия полная</span></div></div>
         <button class="balance coin-balance" id="openShopBalance" aria-label="Открыть магазин"><span class="coin-icon" aria-hidden="true">✦</span><span><strong id="coins">0</strong><span class="balance-label">Монеты · в магазин →</span></span></button>
+      </div>
+    </section>
+    <section class="track-selector" aria-labelledby="track-selector-heading">
+      <div><p class="section-label" id="track-selector-heading">Учебный трек</p><p class="track-selector-note">Прогресс в каждом треке сохраняется отдельно. Энергия и монеты общие.</p></div>
+      <div class="track-options" role="group" aria-label="Выбрать учебный трек">
+        <button class="track-option" data-track="ai" aria-pressed="true"><span aria-hidden="true">✳</span><span><strong>Искусственный интеллект</strong><small>Понимай и применяй ИИ</small></span></button>
+        <button class="track-option" data-track="security" aria-pressed="false"><span aria-hidden="true">◆</span><span><strong>Информационная безопасность</strong><small>Защищай данные и аккаунты</small></span></button>
       </div>
     </section>
     <div class="layout">
