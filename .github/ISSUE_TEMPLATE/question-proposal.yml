@@ -1,0 +1,78 @@
+name: Предложить свой вопрос
+description: Предложить новое учебное задание для одного из треков.
+title: "[Новый вопрос] "
+body:
+  - type: markdown
+    attributes:
+      value: "Спасибо за предложение! Не публикуйте личные данные и закрытую информацию: обращение будет видно всем."
+  - type: dropdown
+    id: track
+    attributes:
+      label: Учебный трек
+      options:
+        - Информационная безопасность
+        - Искусственный интеллект
+    validations:
+      required: true
+  - type: input
+    id: topic
+    attributes:
+      label: Тема
+      description: Укажите существующую тему или предложите новую.
+      placeholder: Например, защита аккаунтов
+    validations:
+      required: true
+  - type: dropdown
+    id: level
+    attributes:
+      label: Уровень понимания
+      options:
+        - Понимаю
+        - Применяю
+        - Собираю решение
+        - Не уверен(а)
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: Формат задания
+      options:
+        - Выбор одного ответа
+        - Сборка решения из блоков
+        - Не уверен(а)
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: Текст вопроса или задания
+      description: Сформулируйте задание так, как его увидит игрок.
+    validations:
+      required: true
+  - type: textarea
+    id: choices
+    attributes:
+      label: Варианты ответа или блоки
+      description: Перечислите варианты или блоки по одному на строке, включая неверные варианты, если они предложены.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Правильный ответ или порядок блоков
+      description: Укажите верный вариант или последовательность блоков.
+    validations:
+      required: true
+  - type: textarea
+    id: explanation
+    attributes:
+      label: Объяснение решения
+      description: Объясните, почему этот ответ или последовательность правильны.
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Источники и дополнительный контекст
+      description: При необходимости добавьте открытые ссылки или поясните, какую учебную цель проверяет задание.
