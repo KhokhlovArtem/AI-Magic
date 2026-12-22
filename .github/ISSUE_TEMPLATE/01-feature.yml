@@ -1,0 +1,64 @@
+name: Новая функция или улучшение
+description: Предложить изменение в игре и объяснить, как проверить результат.
+title: "[Улучшение] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Опишите один результат. В заголовке назовите действие и место в игре.
+        Пример — «Показать в магазине, сколько монет не хватает до покупки».
+        Задача будет публичной. Не указывайте личные данные и секреты.
+  - type: input
+    id: goal
+    attributes:
+      label: Что необходимо сделать?
+      placeholder: Показывать, сколько монет осталось накопить для покупки главы.
+    validations:
+      required: true
+  - type: textarea
+    id: value
+    attributes:
+      label: Для кого и зачем это нужно?
+      placeholder: Как игрок, я хочу видеть недостающую сумму, чтобы понимать, сколько ещё нужно заработать.
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: Как это работает сейчас?
+      description: Если возможности пока нет, расскажите, как пользователь справляется сейчас.
+      placeholder: Игрок видит «Недостаточно монет» и сам вычитает баланс из цены.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Как это должно работать?
+      placeholder: При выборе недоступной по цене главы игрок видит точную сумму, которой не хватает.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Что входит в задачу?
+      placeholder: Рассчитать разницу между ценой и балансом и показать её в подсказке магазина.
+    validations:
+      required: true
+  - type: textarea
+    id: exclusions
+    attributes:
+      label: Что не входит в задачу?
+      placeholder: Сохраняем текущие цены, награды за задания и правила покупки.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Как понять, что задача выполнена?
+      description: Перечислите проверяемые условия. Для каждого укажите исходные данные, действие и результат.
+      placeholder: |
+        - [ ] При балансе 150 и цене 200 игрок видит «Не хватает 50 монет». Баланс сохраняется.
+        - [ ] При балансе 200 покупка доступна, после неё остаётся 0 монет.
+    validations:
+      required: true

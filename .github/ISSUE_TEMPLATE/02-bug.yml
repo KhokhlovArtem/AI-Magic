@@ -1,0 +1,69 @@
+name: Ошибка
+description: Сообщить о сбое в игре и описать, как его повторить.
+title: "[Ошибка] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        В заголовке укажите, где и при каком действии возникает ошибка.
+        Для замечаний к содержанию задания выберите «Доработка вопроса».
+        Обращение публичное. Скройте личные данные и секреты, в том числе на снимках экрана.
+  - type: textarea
+    id: actual
+    attributes:
+      label: Что произошло?
+      description: Опишите, что вы увидели. Если появилось сообщение об ошибке, приведите его текст.
+      placeholder: После обновления страницы квиз снова открылся на первом вопросе.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Что должно было произойти?
+      placeholder: Квиз должен был продолжиться с третьего вопроса.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Как воспроизвести ошибку?
+      description: Опишите шаги по порядку. Если сбой случился один раз, укажите, что делали перед ним.
+      placeholder: |
+        1. Начать новый квиз.
+        2. Ответить на первые два вопроса.
+        3. На третьем вопросе обновить страницу.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Где возникает ошибка?
+      description: Укажите экран, устройство и браузер. Для квиза добавьте трек, тему и уровень.
+      placeholder: Телефон, Safari, трек «Искусственный интеллект», первый уровень первой темы.
+    validations:
+      required: true
+  - type: dropdown
+    id: impact
+    attributes:
+      label: Насколько ошибка мешает?
+      options:
+        - Теряются данные или прогресс
+        - Не удаётся продолжить
+        - Можно продолжить обходным способом
+        - Мешает только отображению
+        - Пока не могу оценить
+    validations:
+      required: true
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Есть ли скриншот?
+      description: Если он поможет понять проблему, перетащите изображение в это поле.
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Как проверить исправление?
+      placeholder: После обновления открывается третий вопрос, первые два ответа сохранены.
+    validations:
+      required: true
