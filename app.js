@@ -1,19 +1,29 @@
-import { curriculum, chapters } from './curriculum.js';
+import { curriculum as aiCurriculum, chapters as aiChapters } from './curriculum.js';
+import { securityCurriculum, securityChapters } from './security-curriculum.js';
 import { icon } from './icons.js';
 import { shopItems, hasChapterPass } from './shop.js';
-import { STORAGE_KEY, LEGACY_KEY, createState, normalizeState, refreshEnergy, unlocked, missingPrerequisites, chapterAvailable, purchaseChapter, passedLevels, targetLevel, levelAvailable, startQuiz, submitAnswer, currentQuestion, nextQuestion, finishQuiz, setDraftBlocks } from './engine.js';
+import { STORAGE_KEY, LEGACY_KEY, normalizePlatformState, projectTrackState, updateTrackState, selectTrack, refreshEnergy, unlocked, missingPrerequisites, chapterAvailable, purchaseChapter, passedLevels, targetLevel, levelAvailable, startQuiz, submitAnswer, currentQuestion, nextQuestion, finishQuiz, setDraftBlocks } from './engine.js';
 const $ = selector => document.querySelector(selector);
 const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const tracks = {
+  ai: { curriculum: aiCurriculum, chapters: aiChapters, description: 'От первого запроса до самостоятельной работы с ИИ.' },
+  security: { curriculum: securityCurriculum, chapters: securityChapters, description: 'От защиты аккаунтов до безопасной работы с данными.' }
+};
+const curricula = Object.fromEntries(Object.entries(tracks).map(([id, track]) => [id, track.curriculum]));
+let platform = normalizePlatformState(null, curricula), state = projectTrackState(platform), view = null;
+let { curriculum, chapters } = tracks[platform.activeTrackId];
 const skillById = id => curriculum.find(s => s.id === id);
-let state = createState(), view = null;
+function applyTrack() { ({ curriculum, chapters } = tracks[platform.activeTrackId]); state = projectTrackState(platform); }
+
 function notice(text) { $('#notice').hidden = false; $('#notice').textContent = text; }
 function persist() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  try { platform = updateTrackState(platform, state); localStorage.setItem(STORAGE_KEY, JSON.stringify(platform)); }
   catch { notice('Сохранение недоступно: прогресс останется до закрытия страницы.'); $('.save-info p').textContent = 'Браузер не разрешил сохранить эту сессию.'; }
 }
 try {
   const saved = localStorage.getItem(STORAGE_KEY), legacy = saved ? null : localStorage.getItem(LEGACY_KEY);
-  state = normalizeState(JSON.parse(saved || legacy || 'null'), curriculum);
+  platform = normalizePlatformState(JSON.parse(saved || legacy || 'null'), curricula);
+  applyTrack();
   if (legacy) notice('Прежний прогресс перенесён. Зачтённые навыки сохраняются как первый уровень понимания.');
   persist();
 } catch { notice('Не удалось прочитать сохранение. Прежняя запись не удалена; начата новая сессия.'); }
@@ -37,10 +47,13 @@ function renderNode(s) {
   return `<button class="node ${count === 3 ? 'done' : available ? 'ready' : 'locked'}" data-skill="${s.id}" aria-label="${esc(s.name)}, ${count} из 3, ${status}"><span class="orb"><span class="orb-inner">${icon(s.icon)}</span><span class="node-badge" aria-hidden="true">${count || (available ? '•' : '−')}</span></span><span class="node-label"><span class="node-name">${esc(s.name)}</span><span class="node-levels" aria-hidden="true">${s.levels.map((l, i) => `<i class="${state.progress[`${s.id}:${l.id}`]?.passed ? 'passed' : ''}">${i + 1}</i>`).join('')}</span><span class="node-status">${status}</span></span></button>`;
 }
 function render() {
+  document.body.dataset.track = platform.activeTrackId;
+  $('#trackDescription').textContent = tracks[platform.activeTrackId].description;
+  document.querySelectorAll('button[data-track]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.track === platform.activeTrackId)));
   balances();
   const total = curriculum.reduce((n, s) => n + s.levels.length, 0), passed = curriculum.reduce((n, s) => n + passedLevels(state, s), 0);
   const questionCount = curriculum.reduce((n, s) => n + s.levels.reduce((m, l) => m + l.questions.length, 0), 0);
-  $('#trackProgress').textContent = `${chapters.length} главы · ${curriculum.length} тем · ${total} уровня · ${questionCount} задания · пройдено ${passed} из ${total}`;
+  $('#trackProgress').textContent = `Глав: ${chapters.length} · тем: ${curriculum.length} · уровней: ${total} · заданий: ${questionCount} · пройдено ${passed} из ${total}`;
   $('#chapters').innerHTML = chapters.map((chapter, index) => {
     const skills = curriculum.filter(s => s.chapter === chapter.id), n = skills.reduce((sum, s) => sum + passedLevels(state, s), 0);
     const rows = [...new Set(skills.map(s => s.row))].sort((a, b) => a - b);
@@ -93,6 +106,13 @@ function drawConnections() {
 }
 new ResizeObserver(drawConnections).observe($('#chapters'));
 $('#chapters').addEventListener('click', e => { if (e.target.closest('[data-open-shop]')) { showShop(); return; } const node = e.target.closest('[data-skill]'); if (node) showSkill(node.dataset.skill); });
+document.querySelectorAll('button[data-track]').forEach(button => button.addEventListener('click', () => {
+  if (button.dataset.track === platform.activeTrackId) return;
+  platform = selectTrack(updateTrackState(platform, state), button.dataset.track);
+  applyTrack(); openChapters.clear();
+  openChapters.add(skillById(state.active?.skillId)?.chapter || curriculum.find(s => unlocked(state, s, curriculum) && !passedLevels(state, s))?.chapter || chapters[0].id);
+  persist(); render();
+}));
 $('#route').addEventListener('click', e => { const button = e.target.closest('[data-chapter]'); if (button) openChapter(button.dataset.chapter, true); });
 const dialog = $('#dialog');
 const heading = text => `<h2 class="dialog-title" id="dialog-title" tabindex="-1">${esc(text)}</h2>`;
@@ -168,7 +188,8 @@ function showResult() {
 }
 function showShop(focus = true, message = '') {
   const maxCoins = new Set(curriculum.flatMap(skill => skill.levels.flatMap(level => level.questions.map(q => q.id)))).size;
-  const cards = shopItems.map(item => {
+  const availableItems = shopItems.filter(item => chapters.some(chapter => chapter.id === item.chapterId));
+  const cards = availableItems.map(item => {
     const chapter = chapters.find(chapter => chapter.id === item.chapterId);
     const number = String(chapters.indexOf(chapter) + 1).padStart(2, '0');
     const purchased = hasChapterPass(state, item.chapterId), available = chapterAvailable(state, item.chapterId, curriculum);
@@ -188,15 +209,15 @@ function showShop(focus = true, message = '') {
     <p class="dialog-copy">Выбери следующую главу для досрочного старта. Все главы можно открыть и через обучение.</p>
     <div class="shop-wallet"><span>Твой баланс</span><strong><span aria-hidden="true">✦</span> ${state.coins} <small>монет</small></strong></div>
     ${message ? `<p class="shop-message" role="status">${esc(message)}</p>` : ''}
-    <div class="shop-grid">${cards}</div>
+    <div class="shop-grid">${cards}</div>${!availableItems.length ? '<p class="shop-note">В этом треке пока нет предложений. Монеты общие для всех треков.</p>' : ''}
     <p class="shop-note">За новый правильный ответ — 1 монета. Повторение уже решённого задания не приносит монет. Покупка сохраняется вместе с прогрессом в этом браузере.</p>
-    ${maxCoins < Math.min(...shopItems.map(item => item.price)) ? `<div class="shop-future"><strong>Больше тем — больше возможностей</strong><p>В текущем треке можно заработать до ${maxCoins} монет. С новыми темами появятся монеты для досрочного доступа. Пока продолжай открывать главы через обучение.</p></div>` : ''}`, 'shop', undefined, undefined, focus);
+    ${availableItems.length && maxCoins < Math.min(...availableItems.map(item => item.price)) ? `<div class="shop-future"><strong>Больше тем — больше возможностей</strong><p>В этом треке доступно до ${maxCoins} монет за новые решения. Монеты также можно заработать в других треках или открыть главы через обучение.</p></div>` : ''}`, 'shop', undefined, undefined, focus);
   dialog.querySelectorAll('[data-buy]').forEach(button => button.onclick = () => showPurchase(button.dataset.buy));
   dialog.querySelectorAll('[data-shop-chapter]').forEach(button => button.onclick = () => { closeDialog(); openChapter(button.dataset.shopChapter, true); });
 }
 function showPurchase(itemId, focus = true, error = '') {
   const item = shopItems.find(item => item.id === itemId);
-  if (!item) { showShop(); return; }
+  if (!item || !chapters.some(chapter => chapter.id === item.chapterId)) { showShop(); return; }
   const chapter = chapters.find(chapter => chapter.id === item.chapterId);
   if (chapterAvailable(state, item.chapterId, curriculum)) { showShop(focus, 'Эта глава уже открыта. Покупка не нужна.'); return; }
   const affordable = state.coins >= item.price;
@@ -211,7 +232,7 @@ function showPurchase(itemId, focus = true, error = '') {
     $('#confirmPurchase').disabled = true;
     const buy = () => {
       // Read the latest save while holding the browser lock, including other tabs' purchases.
-      try { const saved = localStorage.getItem(STORAGE_KEY); if (saved) state = normalizeState(JSON.parse(saved), curriculum); } catch { /* Continue the current session if storage is unavailable. */ }
+      try { const saved = localStorage.getItem(STORAGE_KEY); if (saved) { const latest = normalizePlatformState(JSON.parse(saved), curricula); platform = selectTrack(latest, platform.activeTrackId); applyTrack(); } } catch { /* Continue the current session if storage is unavailable. */ }
       const before = state;
       commit(state => purchaseChapter(state, itemId, curriculum));
       openChapters.add(item.chapterId);
@@ -231,12 +252,12 @@ function showRules() {
 }
 $('#help').onclick = showRules; $('#rules').onclick = showRules;
 $('#reset').onclick = () => {
-  show(`${heading('Начать заново?')}<p class="dialog-copy">Будут сброшены уровни, награды, покупки, статистика и текущий квиз в этом браузере. Вернуть их после сброса не получится.</p><div class="dialog-actions"><button class="primary" id="cancelReset">Сохранить прогресс</button><button class="secondary danger" id="confirmReset">Сбросить всё</button></div>`, 'reset');
-  $('#cancelReset').onclick = closeDialog; $('#confirmReset').onclick = () => { state = createState(); openChapters.clear(); openChapters.add(chapters[0].id); persist(); closeDialog(); notice('Прогресс сброшен. Можно начать новый путь.'); };
+  show(`${heading('Начать заново?')}<p class="dialog-copy">Будут сброшены уровни, награды, покупки, статистика и текущие квизы во всех треках в этом браузере. Вернуть их после сброса не получится.</p><div class="dialog-actions"><button class="primary" id="cancelReset">Сохранить прогресс</button><button class="secondary danger" id="confirmReset">Сбросить всё</button></div>`, 'reset');
+  $('#cancelReset').onclick = closeDialog; $('#confirmReset').onclick = () => { platform = normalizePlatformState(null, curricula); applyTrack(); openChapters.clear(); openChapters.add(chapters[0].id); persist(); closeDialog(); notice('Прогресс сброшен. Можно начать новый путь.'); };
 };
 window.addEventListener('storage', e => {
   if (e.key !== STORAGE_KEY) return;
-  try { const previousView = view; state = normalizeState(JSON.parse(e.newValue || 'null'), curriculum); render(); if (dialog.open && previousView?.kind === 'shop') showShop(false); else if (dialog.open && previousView?.kind === 'purchase') showPurchase(previousView.itemId, false); else if (dialog.open && ['quiz', 'result'].includes(previousView?.kind)) showQuiz(); else if (dialog.open && previousView?.skillId) showSkill(previousView.skillId, previousView.levelId, true); } catch { /* Keep the current session if external data is invalid. */ }
+  try { const previousView = view, previousTrack = platform.activeTrackId; platform = normalizePlatformState(JSON.parse(e.newValue || 'null'), curricula); applyTrack(); if (previousTrack !== platform.activeTrackId) { openChapters.clear(); openChapters.add(skillById(state.active?.skillId)?.chapter || chapters[0].id); if (dialog.open) { dialog.close(); view = null; } } render(); if (dialog.open && previousView?.kind === 'shop') showShop(false); else if (dialog.open && previousView?.kind === 'purchase') showPurchase(previousView.itemId, false); else if (dialog.open && ['quiz', 'result'].includes(previousView?.kind)) showQuiz(); else if (dialog.open && previousView?.skillId) showSkill(previousView.skillId, previousView.levelId, true); } catch { /* Keep the current session if external data is invalid. */ }
 });
 setInterval(() => { const refreshed = refreshEnergy(state); if (refreshed !== state) { state = refreshed; persist(); render(); if (dialog.open && view?.kind === 'skill') showSkill(view.skillId, view.levelId, true); } else balances(); }, 30000);
 render();

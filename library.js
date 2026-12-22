@@ -1,6 +1,15 @@
 import { books, bookCategories } from './books.js';
+import { STORAGE_KEY } from './engine.js';
 const $ = s => document.querySelector(s);
 const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function applyTrackTheme() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    document.body.dataset.track = saved?.version === 3 && saved.activeTrackId === 'security' ? 'security' : 'ai';
+  } catch { document.body.dataset.track = 'ai'; }
+}
+applyTrackTheme();
+window.addEventListener('storage', event => { if (event.key === STORAGE_KEY || event.key === null) applyTrackTheme(); });
 let category = 'all';
 $('#starters').innerHTML = books.filter(b => b.featured).map(b => `<a class="starter" href="#book-${b.id}"><span>${bookCategories.find(c => c.id === b.category).short}</span><strong>${esc(b.title)}</strong><small>${esc(b.author)}</small></a>`).join('');
 $('#bookFilters').innerHTML = [{ id: 'all', short: 'Все книги' }, ...bookCategories].map(c => `<button class="book-filter" data-category="${c.id}" aria-pressed="${category === c.id}">${c.short}</button>`).join('');

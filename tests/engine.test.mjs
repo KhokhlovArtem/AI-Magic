@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { curriculum, chapters } from '../curriculum.js';
-import { createState, normalizeState, refreshEnergy, REFILL_MS, startQuiz, submitAnswer, nextQuestion, finishQuiz, currentQuestion, unlocked, passedLevels, levelAvailable, gradeAnswer, setDraftBlocks } from '../engine.js';
+import { createState, normalizeState, normalizePlatformState, projectTrackState, updateTrackState, selectTrack, refreshEnergy, REFILL_MS, startQuiz, submitAnswer, nextQuestion, finishQuiz, currentQuestion, unlocked, passedLevels, levelAvailable, gradeAnswer, setDraftBlocks } from '../engine.js';
 import { books, bookCategories } from '../books.js';
 const now = 1_700_000_000_000;
 const basics = curriculum[0];
@@ -123,6 +123,49 @@ test('legacy progress migrates without losing achievements or earned balances', 
   assert.equal(state.energy, 44);
   assert.equal(state.refillAt, now + REFILL_MS);
   assert.equal(state.rewards.length, 5);
+});
+test('platform migration preserves a v2 AI quiz, achievements, purchases and shared wallet', () => {
+  let original = complete(createState());
+  original = startQuiz(finishQuiz(original), basics, curriculum, now, () => .2);
+  original = submitAnswer(original, correctResponse(currentQuestion(original, curriculum).question), curriculum, now);
+  original.purchases = [{ itemId: 'chapter-models', price: 200, purchasedAt: now }];
+  const platform = normalizePlatformState(original, { ai: curriculum, security: curriculum }, now);
+  assert.equal(platform.activeTrackId, 'ai');
+  assert.deepEqual(projectTrackState(platform), normalizeState(original, curriculum, now));
+  assert.equal(projectTrackState(selectTrack(platform, 'security')).xp, 0);
+  const restored = normalizePlatformState(JSON.parse(JSON.stringify(platform)), { ai: curriculum, security: curriculum }, now);
+  assert.deepEqual(restored, platform);
+});
+test('v1 saves migrate into the AI track with their refill timer and balances', () => {
+  const legacy = { levels: { basics: 4 }, energy: 44, started: now, coins: 5, xp: 50, solved: 16, correct: 5 };
+  const platform = normalizePlatformState(legacy, { ai: curriculum, security: curriculum }, now);
+  assert.deepEqual(projectTrackState(platform), normalizeState(legacy, curriculum, now));
+  assert.equal(projectTrackState(selectTrack(platform, 'security')).energy, 44);
+});
+test('track switching isolates progress, rewards, statistics and active quizzes while sharing resources', () => {
+  const curricula = { ai: curriculum, security: curriculum };
+  let platform = normalizePlatformState(null, curricula, now);
+  let ai = startQuiz(projectTrackState(platform), basics, curriculum, now, () => .2);
+  ai = submitAnswer(ai, correctResponse(currentQuestion(ai, curriculum).question), curriculum, now);
+  platform = updateTrackState(platform, ai);
+  platform = selectTrack(platform, 'security');
+  let security = projectTrackState(platform);
+  assert.equal(security.active, null);
+  assert.equal(security.xp, 0);
+  assert.equal(security.energy, 59);
+  assert.equal(security.coins, 1);
+  security = startQuiz(security, basics, curriculum, now, () => .2);
+  security = submitAnswer(security, correctResponse(currentQuestion(security, curriculum).question), curriculum, now);
+  assert.equal(security.xp, 10);
+  assert.equal(security.coins, 2);
+  platform = updateTrackState(platform, security);
+  platform = normalizePlatformState(JSON.parse(JSON.stringify(platform)), curricula, now);
+  const restoredAI = projectTrackState(selectTrack(platform, 'ai'));
+  assert.deepEqual(restoredAI.active, ai.active);
+  assert.equal(restoredAI.answered, 1);
+  assert.equal(restoredAI.xp, 10);
+  assert.equal(restoredAI.energy, 58);
+  assert.equal(restoredAI.coins, 2);
 });
 test('malformed data cannot produce negative energy or restore an invalid quiz', () => {
   const state = normalizeState({ version: 2, energy: -5, correct: 99, answered: 2, rewards: [null, 'invented'], active: { phase: 'question', index: 0, skillId: 'missing' }, history: [null] }, curriculum, now);

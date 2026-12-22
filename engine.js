@@ -10,6 +10,45 @@ const levelKey = (skill, level) => `${skill.id}:${level.id}`;
 export function createState() {
   return { version: 2, progress: {}, rewards: [], purchases: [], energy: ENERGY_LIMIT, refillAt: null, coins: 0, xp: 0, answered: 0, correct: 0, active: null, history: [] };
 }
+
+// Track data is kept separately from the shared wallet so the wallet policy can
+// later change without rewriting progress or reward histories.
+const TRACK_FIELDS = ['progress', 'rewards', 'purchases', 'xp', 'answered', 'correct', 'active', 'history'];
+const trackData = state => Object.fromEntries(TRACK_FIELDS.map(key => [key, state[key]]));
+const walletData = state => ({ energy: state.energy, refillAt: state.refillAt, coins: state.coins });
+
+export function normalizePlatformState(raw, curricula, now = Date.now()) {
+  const ids = Object.keys(curricula);
+  if (!ids.length) throw new Error('Не найдено ни одного учебного трека.');
+  const defaultId = Object.hasOwn(curricula, 'ai') ? 'ai' : ids[0];
+  const isPlatform = raw?.version === 3 && raw.tracks && typeof raw.tracks === 'object';
+  const sourceWallet = isPlatform ? raw.wallet : raw;
+  // Normalize shared resources once; legacy timers and balances remain intact.
+  const normalizedWallet = normalizeState(isPlatform ? { ...sourceWallet, version: 2 } : sourceWallet, curricula[defaultId], now);
+  const wallet = walletData(normalizedWallet);
+  const tracks = {};
+  for (const id of ids) {
+    const source = isPlatform ? raw.tracks[id] : id === defaultId ? raw : null;
+    const normalized = normalizeState(source ? { ...source, ...wallet, version: isPlatform ? 2 : source.version } : null, curricula[id], now);
+    tracks[id] = trackData(normalized);
+  }
+  return { version: 3, activeTrackId: isPlatform && Object.hasOwn(curricula, raw.activeTrackId) ? raw.activeTrackId : defaultId, wallet, tracks };
+}
+
+export function projectTrackState(platform) {
+  const track = platform.tracks[platform.activeTrackId];
+  if (!track) throw new Error('Учебный трек не найден.');
+  return { version: 2, ...track, ...platform.wallet };
+}
+
+export function updateTrackState(platform, state) {
+  return { ...platform, wallet: walletData(state), tracks: { ...platform.tracks, [platform.activeTrackId]: trackData(state) } };
+}
+
+export function selectTrack(platform, id) {
+  if (!Object.hasOwn(platform.tracks, id)) throw new Error('Учебный трек не найден.');
+  return { ...platform, activeTrackId: id };
+}
 export function refreshEnergy(state, now = Date.now()) {
   return state.refillAt && now >= state.refillAt ? { ...state, energy: ENERGY_LIMIT, refillAt: null } : state;
 }
