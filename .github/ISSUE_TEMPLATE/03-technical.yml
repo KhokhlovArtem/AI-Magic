@@ -1,0 +1,55 @@
+name: Техническая задача
+description: Улучшить проверки, инструменты разработки или инфраструктуру проекта.
+title: "[Техническая задача] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Объясните, какую проблему решает работа и где владелец продукта сможет увидеть результат.
+        Обращение публичное. Не прикладывайте ключи, пароли и закрытые журналы.
+  - type: input
+    id: goal
+    attributes:
+      label: Что необходимо сделать?
+      placeholder: Проверять ссылки на локальные файлы в README при каждом PR.
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: Как это работает сейчас и зачем менять?
+      placeholder: После переименования файлов ссылки в инструкции могут перестать открываться.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Что входит в задачу?
+      placeholder: Проверить локальные ссылки в README и указать, какие файлы не найдены.
+    validations:
+      required: true
+  - type: textarea
+    id: exclusions
+    attributes:
+      label: Что не входит в задачу?
+      placeholder: Проверку внешних сайтов и других документов оставляем на потом.
+    validations:
+      required: true
+  - type: textarea
+    id: risks
+    attributes:
+      label: Какие есть риски и что должно продолжить работать?
+      description: Если риски пока неизвестны, укажите, что разработчику нужно уточнить.
+      placeholder: Ссылки на разделы внутри README могут ошибочно определиться как отсутствующие файлы.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Как владелец продукта сможет проверить результат?
+      description: Укажите, где посмотреть результат и по каким признакам принять работу.
+      placeholder: |
+        - [ ] В отчёте GitHub Actions для неверной ссылки виден путь к отсутствующему файлу.
+        - [ ] После исправления ссылки проверка проходит.
+    validations:
+      required: true
